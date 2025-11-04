@@ -65,12 +65,26 @@ export class ReportGenerator {
         matchQuality: q.avgMatchQuality !== undefined ? `${q.avgMatchQuality.toFixed(1)}%` : 'N/A'
       })),
       
+      // Boolean flags for conditional rendering
+      hasTopQueries: stats.topQueries.length > 0,
+      noTopQueries: stats.topQueries.length === 0,
+      
       // Top sources
       topSources: stats.topSources.map(s => ({
         source: s.source,
         count: s.count.toLocaleString()
-      }))
+      })),
+      
+      // Boolean flags for conditional rendering
+      hasTopSources: stats.topSources.length > 0,
+      noTopSources: stats.topSources.length === 0
     };
+    
+    console.log('ReportGenerator templateData:', {
+      topQueriesLength: (templateData.topQueries as any[]).length,
+      hasTopQueries: templateData.hasTopQueries,
+      topQueries: templateData.topQueries
+    });
     
     return this.renderer.render(template, templateData);
   }

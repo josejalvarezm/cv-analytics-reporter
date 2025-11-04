@@ -57,7 +57,9 @@ export async function handler(event: any): Promise<void> {
     console.log('Weekly stats aggregated:', {
       totalQueries: stats.totalQueries,
       uniqueSessions: stats.uniqueSessions,
-      totalCost: stats.totalCost
+      totalCost: stats.totalCost,
+      topQueriesCount: stats.topQueries.length,
+      topQueries: stats.topQueries
     });
     
     // Create services and generate report

@@ -122,6 +122,16 @@
         </div>
         
         <h2>💰 Cost Analysis</h2>
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Tokens Used</div>
+                <div class="stat-value">{{totalTokensUsed}}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Estimated Cost</div>
+                <div class="stat-value">£{{totalCost}}</div>
+            </div>
+        </div>
         
         <h2>⚡ Performance Metrics</h2>
         <table>
@@ -165,6 +175,7 @@
                 </tr>
             </thead>
             <tbody>
+                {{#hasTopQueries}}
                 {{#topQueries}}
                 <tr>
                     <td>{{query}}</td>
@@ -172,6 +183,12 @@
                     <td>{{matchQuality}}</td>
                 </tr>
                 {{/topQueries}}
+                {{/hasTopQueries}}
+                {{#noTopQueries}}
+                <tr>
+                    <td colspan="3" style="text-align: center; color: #64748b; font-style: italic;">No query data available for this period. Run some queries in the chatbot to see statistics.</td>
+                </tr>
+                {{/noTopQueries}}
             </tbody>
         </table>
         
@@ -184,12 +201,19 @@
                 </tr>
             </thead>
             <tbody>
+                {{#hasTopSources}}
                 {{#topSources}}
                 <tr>
                     <td><span class="badge badge-success">{{source}}</span></td>
                     <td>{{count}}</td>
                 </tr>
                 {{/topSources}}
+                {{/hasTopSources}}
+                {{#noTopSources}}
+                <tr>
+                    <td colspan="2" style="text-align: center; color: #64748b; font-style: italic;">Source data not yet configured in analytics tracking.</td>
+                </tr>
+                {{/noTopSources}}
             </tbody>
         </table>
         

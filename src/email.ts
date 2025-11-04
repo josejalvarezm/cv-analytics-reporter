@@ -23,16 +23,10 @@ function getSESClient(): SESClient {
 function renderTemplate(template: string, data: Record<string, unknown>): string {
   let result = template;
   
-  // Replace simple {{variable}} tags
-  result = result.replace(/\{\{([^#/][^}]+)\}\}/g, (_match, key) => {
-    const value = data[key.trim()];
-    return value !== undefined ? String(value) : '';
-  });
-  
-  // Replace {{#array}} loops
+  // Replace {{#array}} loops (positive sections)
   result = result.replace(/\{\{#([^}]+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_match, key, content) => {
     const array = data[key.trim()];
-    if (!Array.isArray(array)) return '';
+    if (!Array.isArray(array) || array.length === 0) return '';
     
     return array.map(item => {
       let itemContent = content;
@@ -43,6 +37,22 @@ function renderTemplate(template: string, data: Record<string, unknown>): string
       });
       return itemContent;
     }).join('');
+  });
+  
+  // Replace {{^array}} inverse sections (show when empty/false)
+  result = result.replace(/\{\{\^([^}]+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_match, key, content) => {
+    const array = data[key.trim()];
+    // Show content if array is missing, not an array, or empty
+    if (!array || (Array.isArray(array) && array.length === 0)) {
+      return content;
+    }
+    return '';
+  });
+  
+  // Replace simple {{variable}} tags
+  result = result.replace(/\{\{([^#/^][^}]+)\}\}/g, (_match, key) => {
+    const value = data[key.trim()];
+    return value !== undefined ? String(value) : '';
   });
   
   return result;
@@ -98,17 +108,30 @@ export function generateHtmlReport(stats: WeeklyStats): string {
     topQueries: stats.topQueries.map(q => ({
       query: q.query.substring(0, 100) + (q.query.length > 100 ? '...' : ''),
       count: q.count.toLocaleString(),
-      matchQuality: q.avgMatchQuality !== undefined ? `${(q.avgMatchQuality * 100).toFixed(1)}%` : 'N/A'
+      matchQuality: q.avgMatchQuality !== undefined ? `${q.avgMatchQuality.toFixed(1)}%` : 'N/A'
     })),
+    
+    // Add flags for conditional rendering
+    hasTopQueries: stats.topQueries.length > 0,
+    noTopQueries: stats.topQueries.length === 0,
     
     // Top sources
     topSources: stats.topSources.map(s => ({
       source: s.source,
       count: s.count.toLocaleString()
-    }))
+    })),
+    
+    // Add flags for conditional rendering
+    hasTopSources: stats.topSources.length > 0,
+    noTopSources: stats.topSources.length === 0
   };
   
-  return renderTemplate(template, templateData);
+  console.log('Template data topQueries:', JSON.stringify(templateData.topQueries, null, 2));
+  
+  const renderedHtml = renderTemplate(template, templateData);
+  console.log('Rendered HTML (first 2000 chars):', renderedHtml.substring(0, 2000));
+  
+  return renderedHtml;
 }
 
 /**
