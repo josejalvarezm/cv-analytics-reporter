@@ -1,6 +1,6 @@
 {
   "name": "cv-analytics-reporter",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "AWS Lambda function for weekly CV analytics email reports",
   "main": "dist/index.js",
   "scripts": {

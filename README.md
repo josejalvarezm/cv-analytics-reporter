@@ -2,7 +2,7 @@
 
 Weekly email report generator for CV chatbot analytics data.
 
-**Status:** ✅ v1.1.0 - Updated for corrected DynamoDB schema and QueryCommand fix in processor  
+**Status:** ✅ v1.2.0 - Fixed template rendering with proper nested section support  
 **Related Infrastructure:** [cv-analytics-infrastructure-private](https://github.com/josejalvarezm/cv-analytics-infrastructure-private)  
 **AWS Region:** us-east-1  
 **Repository:** josejalvarezm/cv-analytics-reporter-private
@@ -13,17 +13,23 @@ Weekly email report generator for CV chatbot analytics data.
 
 This Lambda function generates and sends weekly analytics reports via email every Monday at 9 AM UTC. It queries DynamoDB analytics data, aggregates statistics, and sends a beautiful HTML email report using AWS SES.
 
-### v1.1.0 Changes
+### v1.2.0 Changes (Current)
 
-**No code changes required!** The reporter works unchanged with the corrected infrastructure:
+**Fixed template rendering engine!** Now properly handles nested Mustache sections:
 
-- ✅ Works with corrected DynamoDB schema (requestId + timestamp composite keys)
-- ✅ Queries analytics via GSI on week field (not affected by schema change)
-- ✅ Continues to generate weekly reports correctly
-- ✅ No changes to deployment parameters
-- **Note:** Ensure processor Lambda is redeployed with v1.1.0 QueryCommand fix
+- ✅ **Fixed TemplateRenderer** - Now correctly processes nested `{{#section}}` blocks
+- ✅ **Boolean flag support** - Handles both arrays and truthy/falsy values
+- ✅ **Nested loops** - Can render arrays inside conditional sections
+- ✅ **All email sections render** - Top Queries, Top Sources, etc. now appear correctly
+- ✅ **Backward compatible** - Works with existing templates
 
-See [cv-analytics-infrastructure README](https://github.com/josejalvarezm/cv-analytics-infrastructure-private) for infrastructure v1.1.0 fixes.
+**Key Fix:** The template renderer now:
+1. Processes sections recursively (innermost first)
+2. Handles boolean conditionals (`{{#hasTopQueries}}`)
+3. Supports nested arrays inside conditionals
+4. Properly replaces variables in loop contexts
+
+See [TemplateRenderer.ts](./src/services/TemplateRenderer.ts) for implementation details.
 
 ---
 
@@ -178,18 +184,76 @@ npm run lint
 ## 📧 Email Template
 
 The HTML email template (`templates/weekly-report.html`) uses:
+
 - Responsive design (mobile-friendly)
 - Clean, professional styling
 - Color-coded statistics cards
 - Sortable data tables
 - Mustache-style templating (`{{variable}}` and `{{#array}}`)
 
+### Template Syntax
+
+**Simple variables:**
+```html
+<td>{{query}}</td>  <!-- Replaced with: "what you know about restful?" -->
+```
+
+**Conditional sections (boolean flags):**
+```html
+{{#hasTopQueries}}
+  <!-- Content shown if hasTopQueries is true -->
+  <table>...</table>
+{{/hasTopQueries}}
+
+{{#noTopQueries}}
+  <!-- Content shown if noTopQueries is true -->
+  <p>No data available</p>
+{{/noTopQueries}}
+```
+
+**Array loops with nesting support:**
+```html
+{{#hasTopQueries}}
+  {{#topQueries}}
+    <tr>
+      <td>{{query}}</td>
+      <td>{{count}}</td>
+      <td>{{matchQuality}}</td>
+    </tr>
+  {{/topQueries}}
+{{/hasTopQueries}}
+```
+
+**Important:** Arrays can be nested inside boolean conditionals and will render correctly.
+
+### Available Template Variables
+
+| Variable | Type | Example | Purpose |
+|----------|------|---------|---------|
+| `weekId` | string | "2025-W45" | Week identifier |
+| `startDate` | string | "04 Nov 2025" | Week start |
+| `endDate` | string | "10 Nov 2025" | Week end |
+| `totalQueries` | string | "42" | Total queries that week |
+| `uniqueSessions` | string | "12" | Unique users |
+| `averageResponseTime` | string | "145" | Avg response in ms |
+| `cacheHitRate` | string | "75.5" | Cache hit percentage |
+| `totalTokensUsed` | string | "125,400" | Total LLM tokens |
+| `totalCost` | string | "0.45" | Estimated cost |
+| `topQueries` | array | `[{query, count, matchQuality}]` | Top 10 queries |
+| `hasTopQueries` | boolean | `true` | Whether queries exist |
+| `noTopQueries` | boolean | `false` | Whether no queries exist |
+| `topSources` | array | `[{source, count}]` | Top 10 CV sections |
+| `hasTopSources` | boolean | `true` | Whether sources exist |
+| `noTopSources` | boolean | `false` | Whether no sources exist |
+
 ### Customize Template
 
 1. Edit `templates/weekly-report.html`
 2. Use `{{variableName}}` for simple values
 3. Use `{{#arrayName}}...{{/arrayName}}` for loops
-4. Rebuild and redeploy
+4. Use `{{#booleanFlag}}...{{/booleanFlag}}` for conditionals
+5. Rebuild: `npm run build`
+6. Redeploy: `npm run deploy`
 
 ## 📈 Statistics Calculated
 
