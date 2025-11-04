@@ -2,9 +2,30 @@
 
 Weekly email report generator for CV chatbot analytics data.
 
+**Status:** ✅ v1.1.0 - Updated for corrected DynamoDB schema and QueryCommand fix in processor  
+**Related Infrastructure:** [cv-analytics-infrastructure-private](https://github.com/josejalvarezm/cv-analytics-infrastructure-private)  
+**AWS Region:** us-east-1  
+**Repository:** josejalvarezm/cv-analytics-reporter-private
+
+---
+
 ## 📋 Overview
 
 This Lambda function generates and sends weekly analytics reports via email every Monday at 9 AM UTC. It queries DynamoDB analytics data, aggregates statistics, and sends a beautiful HTML email report using AWS SES.
+
+### v1.1.0 Changes
+
+**No code changes required!** The reporter works unchanged with the corrected infrastructure:
+
+- ✅ Works with corrected DynamoDB schema (requestId + timestamp composite keys)
+- ✅ Queries analytics via GSI on week field (not affected by schema change)
+- ✅ Continues to generate weekly reports correctly
+- ✅ No changes to deployment parameters
+- **Note:** Ensure processor Lambda is redeployed with v1.1.0 QueryCommand fix
+
+See [cv-analytics-infrastructure README](https://github.com/josejalvarezm/cv-analytics-infrastructure-private) for infrastructure v1.1.0 fixes.
+
+---
 
 ### Architecture
 
