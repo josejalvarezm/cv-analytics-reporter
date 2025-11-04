@@ -7,7 +7,6 @@
  * - Single Responsibility: Handler only orchestrates, services do the work
  */
 
-import { ScheduledEvent } from 'aws-lambda';
 import { queryAnalyticsByWeek, getPreviousWeekId } from './dynamodb';
 import { aggregateWeeklyStats } from './analytics';
 import { TemplateRenderer } from './services/TemplateRenderer';
@@ -17,13 +16,17 @@ import { EmailReport } from './types';
 
 /**
  * Lambda handler function
+ * 
+ * Can be triggered by:
+ * - EventBridge schedule (uses getPreviousWeekId - Monday mornings)
+ * - Manual invocation with custom weekId: {"weekId": "2025-W45"}
  */
-export async function handler(event: ScheduledEvent): Promise<void> {
+export async function handler(event: any): Promise<void> {
   console.log('Weekly analytics reporter started', { event });
   
   try {
-    // Get previous week's ID
-    const weekId = getPreviousWeekId();
+    // Allow manual override of week ID for testing/ad-hoc reports
+    let weekId = event.weekId || getPreviousWeekId();
     console.log(`Generating report for week: ${weekId}`);
     
     // Query analytics records for the week
