@@ -122,38 +122,6 @@
         </div>
         
         <h2>💰 Cost Analysis</h2>
-        <div class="stat-grid">
-            <div class="stat-card">
-                <div class="stat-label">Total Tokens Used</div>
-                <div class="stat-value">{{totalTokensUsed}}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Estimated Cost</div>
-                <div class="stat-value">£{{totalCost}}</div>
-            </div>
-        </div>
-        
-        <h3>LLM Usage Breakdown</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th>Model</th>
-                    <th>Requests</th>
-                    <th>Tokens</th>
-                    <th>Cost</th>
-                </tr>
-            </thead>
-            <tbody>
-                {{#llmUsageTable}}
-                <tr>
-                    <td><span class="badge badge-info">{{model}}</span></td>
-                    <td>{{count}}</td>
-                    <td>{{tokens}}</td>
-                    <td>£{{cost}}</td>
-                </tr>
-                {{/llmUsageTable}}
-            </tbody>
-        </table>
         
         <h2>⚡ Performance Metrics</h2>
         <table>
@@ -193,7 +161,7 @@
                 <tr>
                     <th>Query</th>
                     <th>Count</th>
-                    <th>Avg Match Quality</th>
+                    <th>Avg Match Score</th>
                 </tr>
             </thead>
             <tbody>

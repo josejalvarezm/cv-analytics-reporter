@@ -49,42 +49,18 @@ export function aggregateWeeklyStats(records: AnalyticsRecord[], weekId: string)
   const totalQueries = records.length;
   const uniqueSessions = new Set(records.map(r => r.sessionId).filter(Boolean)).size;
   
-  // Match quality aggregation (using matchQuality if available, fallback to matchScore)
-  const matchQualities = records
-    .map(r => r.matchQuality !== undefined ? r.matchQuality : r.matchScore / 100)
-    .sort((a, b) => a - b);
-  const averageResponseTime = matchQualities.reduce((sum, score) => sum + score, 0) / matchQualities.length;
+  // Match quality aggregation (using matchScore as a proxy for quality)
+  const matchScores = records.map(r => r.matchScore).sort((a, b) => a - b);
+  const averageResponseTime = matchScores.reduce((sum, score) => sum + score, 0) / matchScores.length;
   
   // Match type distribution (as cache hit rate proxy)
   const fullMatches = records.filter(r => r.matchType === 'full').length;
   const cacheHitRate = (fullMatches / totalQueries) * 100;
   
-  // LLM usage aggregation
+  // For now, no LLM usage data available (would need to be added to events)
   const llmUsage: Record<string, { count: number; tokens: number; cost: number }> = {};
-  let totalTokens = 0;
-  let totalCost = 0;
   
-  records.forEach(record => {
-    if (record.llmModel && record.llmTokens) {
-      const model = record.llmModel;
-      const tokens = record.llmTokens;
-      const cost = record.llmCost || 0;
-      
-      if (!llmUsage[model]) {
-        llmUsage[model] = { count: 0, tokens: 0, cost: 0 };
-      }
-      
-      llmUsage[model].count++;
-      llmUsage[model].tokens += tokens;
-      llmUsage[model].cost += cost;
-      
-      totalTokens += tokens;
-      totalCost += cost;
-    }
-  });
-  
-  // Response time statistics based on available data
-  const matchScores = records.map(r => r.matchScore).sort((a, b) => a - b);
+  // Performance stats based on available data
   const performance = {
     minResponseTime: Math.min(...matchScores),
     maxResponseTime: Math.max(...matchScores),
@@ -97,15 +73,14 @@ export function aggregateWeeklyStats(records: AnalyticsRecord[], weekId: string)
   const queryCounts = new Map<string, { count: number; matchScores: number[] }>();
   records.forEach(record => {
     const existing = queryCounts.get(record.query);
-    const quality = record.matchQuality !== undefined ? record.matchQuality : record.matchScore / 100;
     
     if (existing) {
       existing.count++;
-      existing.matchScores.push(quality);
+      existing.matchScores.push(record.matchScore);
     } else {
       queryCounts.set(record.query, {
         count: 1,
-        matchScores: [quality]
+        matchScores: [record.matchScore]
       });
     }
   });
@@ -130,8 +105,8 @@ export function aggregateWeeklyStats(records: AnalyticsRecord[], weekId: string)
     uniqueSessions,
     averageResponseTime,
     cacheHitRate,
-    totalTokensUsed: totalTokens,
-    totalCost,
+    totalTokensUsed: 0,
+    totalCost: 0,
     llmUsage,
     performance,
     topQueries,

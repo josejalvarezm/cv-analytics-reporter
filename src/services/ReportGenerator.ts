@@ -62,7 +62,7 @@ export class ReportGenerator {
       topQueries: stats.topQueries.map(q => ({
         query: q.query.substring(0, 100) + (q.query.length > 100 ? '...' : ''),
         count: q.count.toLocaleString(),
-        matchQuality: q.avgMatchQuality !== undefined ? `${(q.avgMatchQuality * 100).toFixed(1)}%` : 'N/A'
+        matchQuality: q.avgMatchQuality !== undefined ? `${q.avgMatchQuality.toFixed(1)}%` : 'N/A'
       })),
       
       // Top sources

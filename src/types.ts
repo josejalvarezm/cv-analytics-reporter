@@ -16,10 +16,6 @@ export interface AnalyticsRecord {
   reasoning: string;
   vectorMatches?: number; // Number of skills matched
   sessionId?: string; // Optional
-  matchQuality?: number; // 0-1 quality score
-  llmModel?: string; // e.g., "gpt-4", "claude-3-sonnet"
-  llmTokens?: number; // Total tokens used
-  llmCost?: number; // Estimated cost in £
 }
 
 /**
