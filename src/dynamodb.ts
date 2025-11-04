@@ -70,7 +70,7 @@ export async function queryAnalyticsByWeek(weekId: string): Promise<AnalyticsRec
   
   const params: QueryCommandInput = {
     TableName: tableName,
-    IndexName: 'week-index',
+    IndexName: 'week-gsi',
     KeyConditionExpression: '#week = :weekId',
     ExpressionAttributeNames: {
       '#week': 'week'
