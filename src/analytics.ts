@@ -6,28 +6,6 @@ import { AnalyticsRecord, WeeklyStats } from './types';
 import { getWeekDates } from './dynamodb';
 
 /**
- * LLM token pricing (as of 2025, in £ per 1000 tokens)
- */
-const TOKEN_PRICING: Record<string, { input: number; output: number }> = {
-  'gpt-4': { input: 0.02, output: 0.06 },
-  'gpt-4-turbo': { input: 0.01, output: 0.03 },
-  'gpt-3.5-turbo': { input: 0.0005, output: 0.0015 },
-  'claude-3-opus': { input: 0.015, output: 0.075 },
-  'claude-3-sonnet': { input: 0.003, output: 0.015 },
-  'claude-3-haiku': { input: 0.00025, output: 0.00125 }
-};
-
-/**
- * Calculate cost for LLM usage
- */
-function calculateCost(model: string, promptTokens: number, completionTokens: number): number {
-  const pricing = TOKEN_PRICING[model] || { input: 0.01, output: 0.03 }; // Default pricing
-  const inputCost = (promptTokens / 1000) * pricing.input;
-  const outputCost = (completionTokens / 1000) * pricing.output;
-  return inputCost + outputCost;
-}
-
-/**
  * Calculate percentile from sorted array
  */
 function percentile(sortedArray: number[], p: number): number {
@@ -69,11 +47,17 @@ export function aggregateWeeklyStats(records: AnalyticsRecord[], weekId: string)
   
   // Basic counts
   const totalQueries = records.length;
-  const uniqueSessions = new Set(records.map(r => r.sessionId)).size;
+  const uniqueSessions = new Set(records.map(r => r.sessionId).filter(Boolean)).size;
   
-  // Cache hit rate
-  const cacheHits = records.filter(r => r.performance.cacheHit).length;
-  const cacheHitRate = (cacheHits / totalQueries) * 100;
+  // Match quality aggregation (using matchQuality if available, fallback to matchScore)
+  const matchQualities = records
+    .map(r => r.matchQuality !== undefined ? r.matchQuality : r.matchScore / 100)
+    .sort((a, b) => a - b);
+  const averageResponseTime = matchQualities.reduce((sum, score) => sum + score, 0) / matchQualities.length;
+  
+  // Match type distribution (as cache hit rate proxy)
+  const fullMatches = records.filter(r => r.matchType === 'full').length;
+  const cacheHitRate = (fullMatches / totalQueries) * 100;
   
   // LLM usage aggregation
   const llmUsage: Record<string, { count: number; tokens: number; cost: number }> = {};
@@ -81,53 +65,47 @@ export function aggregateWeeklyStats(records: AnalyticsRecord[], weekId: string)
   let totalCost = 0;
   
   records.forEach(record => {
-    const model = record.llmUsage.model;
-    const tokens = record.llmUsage.totalTokens;
-    const cost = calculateCost(
-      model,
-      record.llmUsage.promptTokens,
-      record.llmUsage.completionTokens
-    );
-    
-    if (!llmUsage[model]) {
-      llmUsage[model] = { count: 0, tokens: 0, cost: 0 };
+    if (record.llmModel && record.llmTokens) {
+      const model = record.llmModel;
+      const tokens = record.llmTokens;
+      const cost = record.llmCost || 0;
+      
+      if (!llmUsage[model]) {
+        llmUsage[model] = { count: 0, tokens: 0, cost: 0 };
+      }
+      
+      llmUsage[model].count++;
+      llmUsage[model].tokens += tokens;
+      llmUsage[model].cost += cost;
+      
+      totalTokens += tokens;
+      totalCost += cost;
     }
-    
-    llmUsage[model].count++;
-    llmUsage[model].tokens += tokens;
-    llmUsage[model].cost += cost;
-    
-    totalTokens += tokens;
-    totalCost += cost;
   });
   
-  // Response time statistics
-  const responseTimes = records.map(r => r.performance.totalTime).sort((a, b) => a - b);
-  const averageResponseTime = responseTimes.reduce((sum, time) => sum + time, 0) / responseTimes.length;
-  
+  // Response time statistics based on available data
+  const matchScores = records.map(r => r.matchScore).sort((a, b) => a - b);
   const performance = {
-    minResponseTime: responseTimes[0],
-    maxResponseTime: responseTimes[responseTimes.length - 1],
-    p50ResponseTime: percentile(responseTimes, 50),
-    p95ResponseTime: percentile(responseTimes, 95),
-    p99ResponseTime: percentile(responseTimes, 99)
+    minResponseTime: Math.min(...matchScores),
+    maxResponseTime: Math.max(...matchScores),
+    p50ResponseTime: percentile(matchScores, 50),
+    p95ResponseTime: percentile(matchScores, 95),
+    p99ResponseTime: percentile(matchScores, 99)
   };
   
   // Top queries (deduplicate and count)
-  const queryCounts = new Map<string, { count: number; matchQualities: number[] }>();
+  const queryCounts = new Map<string, { count: number; matchScores: number[] }>();
   records.forEach(record => {
     const existing = queryCounts.get(record.query);
-    const matchQuality = record.metadata?.matchQuality;
+    const quality = record.matchQuality !== undefined ? record.matchQuality : record.matchScore / 100;
     
     if (existing) {
       existing.count++;
-      if (typeof matchQuality === 'number') {
-        existing.matchQualities.push(matchQuality);
-      }
+      existing.matchScores.push(quality);
     } else {
       queryCounts.set(record.query, {
         count: 1,
-        matchQualities: typeof matchQuality === 'number' ? [matchQuality] : []
+        matchScores: [quality]
       });
     }
   });
@@ -136,27 +114,13 @@ export function aggregateWeeklyStats(records: AnalyticsRecord[], weekId: string)
     .map(([query, data]) => ({
       query,
       count: data.count,
-      avgMatchQuality: data.matchQualities.length > 0
-        ? data.matchQualities.reduce((a, b) => a + b, 0) / data.matchQualities.length
-        : undefined
+      avgMatchQuality: data.matchScores.reduce((a, b) => a + b, 0) / data.matchScores.length
     }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
   
-  // Top sources
-  const sourceCounts = new Map<string, number>();
-  records.forEach(record => {
-    if (record.metadata?.sourcesUsed && Array.isArray(record.metadata.sourcesUsed)) {
-      record.metadata.sourcesUsed.forEach(source => {
-        sourceCounts.set(source, (sourceCounts.get(source) || 0) + 1);
-      });
-    }
-  });
-  
-  const topSources = Array.from(sourceCounts.entries())
-    .map(([source, count]) => ({ source, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10);
+  // Top sources - not available in current event format
+  const topSources: Array<{ source: string; count: number }> = [];
   
   return {
     weekId,

@@ -4,7 +4,8 @@
   "description": "AWS Lambda function for weekly CV analytics email reports",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && npm run copy-templates",
+    "copy-templates": "node -e \"require('fs').cpSync('templates', 'dist/templates', {recursive: true})\"",
     "watch": "tsc --watch",
     "test": "jest",
     "test:watch": "jest --watch",

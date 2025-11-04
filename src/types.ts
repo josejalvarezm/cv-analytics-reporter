@@ -4,33 +4,22 @@
 
 /**
  * Analytics record from DynamoDB
+ * Matches the processor's AnalyticsRecord output
  */
 export interface AnalyticsRecord {
-  correlationId: string;
-  timestamp: number;
-  week: string; // Format: "2025-W44"
-  sessionId: string;
+  requestId: string; // Partition key
+  timestamp: number; // Sort key
+  week: string; // Format: "2025-W44" (GSI)
   query: string;
-  response: string;
-  llmUsage: {
-    model: string;
-    promptTokens: number;
-    completionTokens: number;
-    totalTokens: number;
-  };
-  performance: {
-    totalTime: number;
-    llmTime: number;
-    retrievalTime: number;
-    cacheHit: boolean;
-  };
-  metadata?: {
-    userAgent?: string;
-    referer?: string;
-    matchQuality?: number;
-    sourcesUsed?: string[];
-    [key: string]: unknown;
-  };
+  matchType: 'full' | 'partial' | 'none';
+  matchScore: number; // 0-100
+  reasoning: string;
+  vectorMatches?: number; // Number of skills matched
+  sessionId?: string; // Optional
+  matchQuality?: number; // 0-1 quality score
+  llmModel?: string; // e.g., "gpt-4", "claude-3-sonnet"
+  llmTokens?: number; // Total tokens used
+  llmCost?: number; // Estimated cost in £
 }
 
 /**

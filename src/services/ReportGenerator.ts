@@ -28,7 +28,7 @@ export class ReportGenerator {
    * Generate HTML email from weekly stats
    */
   generateHtml(stats: WeeklyStats): string {
-    const templatePath = join(__dirname, '../../templates/weekly-report.html');
+    const templatePath = join(__dirname, '../templates/weekly-report.html');
     const template = readFileSync(templatePath, 'utf-8');
     
     // Prepare template data
