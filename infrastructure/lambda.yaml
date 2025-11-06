@@ -24,6 +24,15 @@ Parameters:
     Type: String
     Description: Verified SES sender email address
     AllowedPattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$
+  
+  ReporterRoleArn:
+    Type: String
+    Default: arn:aws:iam::{AWS_ACCOUNT_ID}:role/cv-analytics-reporter-lambda-role
+    Description: ARN of the Reporter Lambda IAM role (managed by Terraform)
+  
+  AnalyticsTableName:
+    Type: String
+    Description: Name of the Analytics DynamoDB table (from Terraform reporter-infra)
 
 Resources:
   # Lambda Function
@@ -39,14 +48,12 @@ Resources:
           exports.handler = async (event) => {
             return { statusCode: 200, body: 'Placeholder' };
           };
-      Role:
-        Fn::ImportValue: !Sub '${InfrastructureStackName}-ReporterRoleArn'
+      Role: !Ref ReporterRoleArn
       Timeout: 60
       MemorySize: 512
       Environment:
         Variables:
-          ANALYTICS_TABLE:
-            Fn::ImportValue: !Sub '${InfrastructureStackName}-AnalyticsTableName'
+          ANALYTICS_TABLE: !Ref AnalyticsTableName
           RECIPIENT_EMAIL: !Ref RecipientEmail
           SENDER_EMAIL: !Ref SenderEmail
           ENVIRONMENT: !Ref Environment

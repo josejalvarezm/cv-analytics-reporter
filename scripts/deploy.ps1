@@ -2,7 +2,7 @@
 
 param(
     [string]$Environment = "production",
-    [string]$Region = "eu-west-2",
+    [string]$Region = "us-east-1",
     [string]$RecipientEmail = "",
     [string]$SenderEmail = ""
 )
@@ -95,6 +95,8 @@ aws cloudformation deploy `
         InfrastructureStackName=$InfrastructureStack `
         RecipientEmail=$RecipientEmail `
         SenderEmail=$SenderEmail `
+        ReporterRoleArn=arn:aws:iam::{AWS_ACCOUNT_ID}:role/cv-analytics-reporter-lambda-role `
+        AnalyticsTableName=cv-analytics-analytics `
     --capabilities CAPABILITY_IAM `
     --region $Region `
     --no-fail-on-empty-changeset
