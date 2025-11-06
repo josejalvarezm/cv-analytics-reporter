@@ -15,6 +15,7 @@ dist/
 # Lambda package
 function.zip
 *.zip
+temp-package/
 
 # Testing
 coverage/
