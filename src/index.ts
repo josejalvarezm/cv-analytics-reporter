@@ -7,11 +7,13 @@
  * - Single Responsibility: Handler only orchestrates, services do the work
  */
 
-import { queryAnalyticsByWeek, getPreviousWeekId } from './dynamodb';
+import { getPreviousWeekId } from './dynamodb';
 import { aggregateWeeklyStats } from './analytics';
 import { TemplateRenderer } from './services/TemplateRenderer';
 import { ReportGenerator } from './services/ReportGenerator';
 import { EmailSender } from './services/EmailSender';
+import { DynamoDBAnalyticsProvider } from './repositories/DynamoDBAnalyticsProvider';
+import { IAnalyticsDataProvider } from './repositories/IAnalyticsDataProvider';
 import { EmailReport } from './types';
 
 /**
@@ -29,10 +31,6 @@ export async function handler(event: any): Promise<void> {
     let weekId = event.weekId || getPreviousWeekId();
     console.log(`Generating report for week: ${weekId}`);
     
-    // Query analytics records for the week
-    const records = await queryAnalyticsByWeek(weekId);
-    console.log(`Found ${records.length} analytics records for week ${weekId}`);
-    
     // Get environment variables
     const recipientEmail = process.env.RECIPIENT_EMAIL;
     const senderEmail = process.env.SENDER_EMAIL;
@@ -42,8 +40,13 @@ export async function handler(event: any): Promise<void> {
       throw new Error('RECIPIENT_EMAIL and SENDER_EMAIL environment variables must be set');
     }
     
-    // Dependency Injection: Create services
+    // Dependency Injection: Create data provider and services
+    const dataProvider: IAnalyticsDataProvider = new DynamoDBAnalyticsProvider();
     const emailSender = new EmailSender(region, senderEmail);
+    
+    // Query analytics records for the week
+    const records = await dataProvider.getWeeklyRecords(weekId);
+    console.log(`Found ${records.length} analytics records for week ${weekId}`);
     
     // If no data, send empty report notification
     if (records.length === 0) {
