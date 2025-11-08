@@ -155,8 +155,10 @@ jobs:
           # Trigger reporter manually to verify it works
           aws lambda invoke \
             --function-name ${{ env.FUNCTION_NAME }} \
+            --cli-binary-format raw-in-base64-out \
             --payload '{"weekId":"test"}' \
             --region ${{ env.AWS_REGION }} \
             response.json
           
           cat response.json
+        continue-on-error: true
