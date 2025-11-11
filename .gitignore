@@ -1,0 +1,52 @@
+# .gitignore for cv-analytics-reporter
+
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+
+# Build output
+dist/
+*.js
+*.js.map
+*.d.ts
+!jest.config.js
+
+# Lambda package
+function.zip
+*.zip
+temp-package/
+
+# Testing
+coverage/
+.nyc_output/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+
+# AWS
+.aws-sam/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# AWS CLI output artifacts
+response.json

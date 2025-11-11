@@ -1,0 +1,154 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'CV Analytics Reporter Lambda Function with Weekly Schedule'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: production
+    AllowedValues:
+      - production
+      - staging
+    Description: Deployment environment
+
+  InfrastructureStackName:
+    Type: String
+    Default: cv-analytics-infrastructure
+    Description: Name of the infrastructure CloudFormation stack
+
+  RecipientEmail:
+    Type: String
+    Description: Email address to receive weekly analytics reports
+    AllowedPattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$
+
+  SenderEmail:
+    Type: String
+    Description: Verified SES sender email address
+    AllowedPattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$
+  
+  ReporterRoleArn:
+    Type: String
+    Default: arn:aws:iam::474741569357:role/cv-analytics-reporter-lambda-role
+    Description: ARN of the Reporter Lambda IAM role (managed by Terraform)
+  
+  AnalyticsTableName:
+    Type: String
+    Description: Name of the Analytics DynamoDB table (from Terraform reporter-infra)
+
+Resources:
+  # Lambda Function
+  ReporterFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub 'cv-analytics-reporter-${Environment}'
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Code:
+        ZipFile: |
+          // Placeholder - deploy with actual compiled code
+          exports.handler = async (event) => {
+            return { statusCode: 200, body: 'Placeholder' };
+          };
+      Role: !Ref ReporterRoleArn
+      Timeout: 60
+      MemorySize: 512
+      Environment:
+        Variables:
+          ANALYTICS_TABLE: !Ref AnalyticsTableName
+          RECIPIENT_EMAIL: !Ref RecipientEmail
+          SENDER_EMAIL: !Ref SenderEmail
+          ENVIRONMENT: !Ref Environment
+      Tags:
+        - Key: Project
+          Value: cv-analytics
+        - Key: Component
+          Value: reporter
+        - Key: Environment
+          Value: !Ref Environment
+
+  # EventBridge Rule - Trigger every Monday at 9 AM UTC
+  WeeklyScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub 'cv-analytics-weekly-report-${Environment}'
+      Description: Trigger weekly analytics report every Monday at 9 AM UTC
+      ScheduleExpression: 'cron(0 9 ? * MON *)'
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt ReporterFunction.Arn
+          Id: ReporterLambdaTarget
+
+  # Permission for EventBridge to invoke Lambda
+  LambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ReporterFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt WeeklyScheduleRule.Arn
+
+  # CloudWatch Log Group
+  ReporterLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/cv-analytics-reporter-${Environment}'
+      RetentionInDays: 30
+
+  # CloudWatch Alarms
+  ReporterErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub 'cv-analytics-reporter-errors-${Environment}'
+      AlarmDescription: Alert when reporter Lambda has errors
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ReporterFunction
+      TreatMissingData: notBreaching
+
+  ReporterDurationAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub 'cv-analytics-reporter-duration-${Environment}'
+      AlarmDescription: Alert when reporter Lambda takes too long
+      MetricName: Duration
+      Namespace: AWS/Lambda
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 50000
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ReporterFunction
+      TreatMissingData: notBreaching
+
+Outputs:
+  ReporterFunctionArn:
+    Description: ARN of the reporter Lambda function
+    Value: !GetAtt ReporterFunction.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-ReporterFunctionArn'
+
+  ReporterFunctionName:
+    Description: Name of the reporter Lambda function
+    Value: !Ref ReporterFunction
+    Export:
+      Name: !Sub '${AWS::StackName}-ReporterFunctionName'
+
+  ScheduleRuleName:
+    Description: EventBridge schedule rule name
+    Value: !Ref WeeklyScheduleRule
+    Export:
+      Name: !Sub '${AWS::StackName}-ScheduleRuleName'
+
+  ReporterLogGroupName:
+    Description: CloudWatch Log Group for reporter function
+    Value: !Ref ReporterLogGroup
+    Export:
+      Name: !Sub '${AWS::StackName}-ReporterLogGroupName'

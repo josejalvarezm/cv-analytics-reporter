@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV Chatbot Weekly Analytics Report</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2563eb;
+            border-bottom: 3px solid #2563eb;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #1e40af;
+            margin-top: 30px;
+        }
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #2563eb;
+        }
+        .stat-label {
+            font-size: 0.875rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: bold;
+            color: #1e293b;
+            margin-top: 5px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        th {
+            background-color: #f1f5f9;
+            font-weight: 600;
+            color: #475569;
+        }
+        tr:hover {
+            background-color: #f8fafc;
+        }
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+            color: #64748b;
+            font-size: 0.875rem;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge-success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .badge-info {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 CV Chatbot Analytics Report</h1>
+        <p><strong>Week:</strong> {{weekId}} ({{startDate}} - {{endDate}})</p>
+        
+        <h2>📈 Overview</h2>
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Queries</div>
+                <div class="stat-value">{{totalQueries}}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Unique Sessions</div>
+                <div class="stat-value">{{uniqueSessions}}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Response Time</div>
+                <div class="stat-value">{{averageResponseTime}}ms</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Cache Hit Rate</div>
+                <div class="stat-value">{{cacheHitRate}}%</div>
+            </div>
+        </div>
+        
+        <h2>💰 Cost Analysis</h2>
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Tokens Used</div>
+                <div class="stat-value">{{totalTokensUsed}}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Estimated Cost</div>
+                <div class="stat-value">£{{totalCost}}</div>
+            </div>
+        </div>
+        
+        <h2>⚡ Performance Metrics</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>Value (ms)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Minimum Response Time</td>
+                    <td>{{minResponseTime}}</td>
+                </tr>
+                <tr>
+                    <td>Maximum Response Time</td>
+                    <td>{{maxResponseTime}}</td>
+                </tr>
+                <tr>
+                    <td>Median (P50)</td>
+                    <td>{{p50ResponseTime}}</td>
+                </tr>
+                <tr>
+                    <td>95th Percentile (P95)</td>
+                    <td>{{p95ResponseTime}}</td>
+                </tr>
+                <tr>
+                    <td>99th Percentile (P99)</td>
+                    <td>{{p99ResponseTime}}</td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <h2>🔥 Top 10 Queries</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Query</th>
+                    <th>Count</th>
+                    <th>Avg Match Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#hasTopQueries}}
+                {{#topQueries}}
+                <tr>
+                    <td>{{query}}</td>
+                    <td>{{count}}</td>
+                    <td>{{matchQuality}}</td>
+                </tr>
+                {{/topQueries}}
+                {{/hasTopQueries}}
+                {{#noTopQueries}}
+                <tr>
+                    <td colspan="3" style="text-align: center; color: #64748b; font-style: italic;">No query data available for this period. Run some queries in the chatbot to see statistics.</td>
+                </tr>
+                {{/noTopQueries}}
+            </tbody>
+        </table>
+        
+        <h2>📚 Top Sources Used</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Source</th>
+                    <th>Times Referenced</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#hasTopSources}}
+                {{#topSources}}
+                <tr>
+                    <td><span class="badge badge-success">{{source}}</span></td>
+                    <td>{{count}}</td>
+                </tr>
+                {{/topSources}}
+                {{/hasTopSources}}
+                {{#noTopSources}}
+                <tr>
+                    <td colspan="2" style="text-align: center; color: #64748b; font-style: italic;">Source data not yet configured in analytics tracking.</td>
+                </tr>
+                {{/noTopSources}}
+            </tbody>
+        </table>
+        
+        <div class="footer">
+            <p>This is an automated weekly report for your CV chatbot analytics.</p>
+            <p>Generated by AWS Lambda • Powered by DynamoDB & SES</p>
+        </div>
+    </div>
+</body>
+</html>

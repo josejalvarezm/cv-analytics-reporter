@@ -1,0 +1,164 @@
+name: Reporter Lambda CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'templates/**'
+      - 'infrastructure/**'
+      - 'package.json'
+      - 'tsconfig.json'
+      - '.github/workflows/deploy.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'templates/**'
+      - 'infrastructure/**'
+      - 'package.json'
+      - 'tsconfig.json'
+
+env:
+  AWS_REGION: us-east-1
+  NODE_VERSION: '20'
+  STACK_NAME: cv-analytics-reporter
+  FUNCTION_NAME: cv-analytics-reporter-production
+  RECIPIENT_EMAIL: josej.alvarezm@gmail.com
+  SENDER_EMAIL: josej.alvarezm@gmail.com
+
+jobs:
+  test:
+    name: Test & Build
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: Install dependencies
+        run: npm install
+      
+      - name: Run linter
+        run: npm run lint --if-present
+        continue-on-error: true
+      
+      - name: Run tests
+        run: npm test --if-present
+        continue-on-error: true
+      
+      - name: Build TypeScript
+        run: npm run build
+      
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporter-dist
+          path: |
+            dist/
+            templates/
+          retention-days: 1
+
+  deploy:
+    name: Deploy to AWS
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: reporter-dist
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Get infrastructure outputs
+        id: infra-outputs
+        run: |
+          echo "REPORTER_ROLE_ARN=arn:aws:iam::474741569357:role/cv-analytics-reporter-lambda-role" >> $GITHUB_OUTPUT
+      
+      - name: Create deployment package
+        run: |
+          # Create zip with dist, templates, and package.json (AWS SDK v3 provided by Lambda runtime)
+          zip -r function.zip dist templates package.json
+      
+      - name: Deploy CloudFormation stack
+        run: |
+          aws cloudformation deploy \
+            --template-file infrastructure/lambda.yaml \
+            --stack-name ${{ env.STACK_NAME }} \
+            --parameter-overrides \
+              Environment=production \
+              InfrastructureStackName=cv-analytics-infrastructure \
+              RecipientEmail=${{ env.RECIPIENT_EMAIL }} \
+              SenderEmail=${{ env.SENDER_EMAIL }} \
+              ReporterRoleArn=${{ steps.infra-outputs.outputs.REPORTER_ROLE_ARN }} \
+              AnalyticsTableName=cv-analytics-analytics \
+            --capabilities CAPABILITY_IAM \
+            --region ${{ env.AWS_REGION }} \
+            --no-fail-on-empty-changeset
+      
+      - name: Update Lambda function code
+        run: |
+          aws lambda update-function-code \
+            --function-name ${{ env.FUNCTION_NAME }} \
+            --zip-file fileb://function.zip \
+            --region ${{ env.AWS_REGION }}
+      
+      - name: Wait for function update
+        run: |
+          aws lambda wait function-updated \
+            --function-name ${{ env.FUNCTION_NAME }} \
+            --region ${{ env.AWS_REGION }}
+      
+      - name: Verify deployment
+        run: |
+          aws lambda get-function \
+            --function-name ${{ env.FUNCTION_NAME }} \
+            --region ${{ env.AWS_REGION }} \
+            --query 'Configuration.[FunctionName,State,LastUpdateStatus]' \
+            --output table
+      
+      - name: Check EventBridge schedule
+        run: |
+          # Verify weekly schedule rule is configured
+          aws events list-targets-by-rule \
+            --rule cv-analytics-weekly-report-production \
+            --region ${{ env.AWS_REGION }} \
+            --query 'Targets[0].[Id,Arn]' \
+            --output table
+      
+      - name: Run smoke test (manual trigger)
+        if: github.event_name == 'push'
+        run: |
+          # Trigger reporter manually to verify it works
+          aws lambda invoke \
+            --function-name ${{ env.FUNCTION_NAME }} \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{"weekId":"test"}' \
+            --region ${{ env.AWS_REGION }} \
+            response.json
+          
+          cat response.json
+        continue-on-error: true
