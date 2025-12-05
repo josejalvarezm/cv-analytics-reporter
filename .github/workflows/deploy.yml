@@ -93,33 +93,14 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
       
-      - name: Get infrastructure outputs
-        id: infra-outputs
-        run: |
-          echo "REPORTER_ROLE_ARN=arn:aws:iam::{AWS_ACCOUNT_ID}:role/cv-analytics-reporter-lambda-role" >> $GITHUB_OUTPUT
-      
       - name: Create deployment package
         run: |
           # Create zip with dist, templates, and package.json (AWS SDK v3 provided by Lambda runtime)
           zip -r function.zip dist templates package.json
       
-      - name: Deploy CloudFormation stack
-        run: |
-          aws cloudformation deploy \
-            --template-file infrastructure/lambda.yaml \
-            --stack-name ${{ env.STACK_NAME }} \
-            --parameter-overrides \
-              Environment=production \
-              InfrastructureStackName=cv-analytics-infrastructure \
-              RecipientEmail=${{ env.RECIPIENT_EMAIL }} \
-              SenderEmail=${{ env.SENDER_EMAIL }} \
-              ReporterRoleArn=${{ steps.infra-outputs.outputs.REPORTER_ROLE_ARN }} \
-              AnalyticsTableName=cv-analytics-analytics \
-            --capabilities CAPABILITY_IAM \
-            --region ${{ env.AWS_REGION }} \
-            --no-fail-on-empty-changeset
-      
       - name: Update Lambda function code
+        # Lambda infrastructure is managed by Terraform in cv-analytics-infrastructure-private
+        # This step only updates the function code
         run: |
           aws lambda update-function-code \
             --function-name ${{ env.FUNCTION_NAME }} \
