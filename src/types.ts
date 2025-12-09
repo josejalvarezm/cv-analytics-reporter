@@ -3,6 +3,15 @@
  */
 
 /**
+ * Lambda event - EventBridge or manual invocation
+ */
+export interface ReporterEvent {
+  weekId?: string; // Optional manual override, e.g., "2025-W45"
+  source?: string; // EventBridge source
+  'detail-type'?: string; // EventBridge detail type
+}
+
+/**
  * Analytics record from DynamoDB
  * Matches the processor's AnalyticsRecord output
  */
@@ -31,7 +40,7 @@ export interface WeeklyStats {
   cacheHitRate: number;
   totalTokensUsed: number;
   totalCost: number; // Estimated in £
-  
+
   // LLM breakdown
   llmUsage: {
     [model: string]: {
@@ -40,7 +49,7 @@ export interface WeeklyStats {
       cost: number;
     };
   };
-  
+
   // Performance metrics
   performance: {
     minResponseTime: number;
@@ -49,14 +58,14 @@ export interface WeeklyStats {
     p95ResponseTime: number;
     p99ResponseTime: number;
   };
-  
+
   // Top queries
   topQueries: Array<{
     query: string;
     count: number;
     avgMatchQuality?: number;
   }>;
-  
+
   // Sources used
   topSources: Array<{
     source: string;
@@ -72,7 +81,7 @@ export interface EmailReport {
   subject: string;
   htmlBody: string;
   textBody: string;
-  weekStats: WeeklyStats;
+  weekStats: WeeklyStats | null;
 }
 
 /**
