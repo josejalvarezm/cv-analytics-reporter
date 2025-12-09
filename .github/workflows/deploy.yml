@@ -25,7 +25,7 @@ env:
   AWS_REGION: us-east-1
   NODE_VERSION: "20"
   STACK_NAME: cv-analytics-reporter
-  FUNCTION_NAME: cv-analytics-reporter-production
+  FUNCTION_NAME: cv-analytics-reporter
   RECIPIENT_EMAIL: {YOUR_EMAIL}
   SENDER_EMAIL: {YOUR_EMAIL}
 
